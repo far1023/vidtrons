@@ -436,6 +436,16 @@ export function buildGrafikMakroMulti(
 
   if (indikator.length === 0) return null
 
+  const usedRegionIds = new Set<number>()
+  for (const ind of indikator) {
+    for (const s of ind.seri) {
+      usedRegionIds.add(s.regionId)
+    }
+  }
+  const populatedRegions = resolveRegionColors(
+    regions.filter((r) => usedRegionIds.has(r.id))
+  )
+
   indikator.sort(
     (a, b) => a.urutan - b.urutan || a.judul.localeCompare(b.judul, "id")
   )
@@ -443,8 +453,46 @@ export function buildGrafikMakroMulti(
   return {
     tahunAwal,
     tahunAkhir,
-    regions: resolvedRegions,
+    regions: populatedRegions,
     indikator,
+  }
+}
+
+/**
+ * Menyaring payload `GrafikMakroMulti` (yang memuat semua wilayah aktif dalam
+ * jendela 5 tahun) di sisi klien sesuai daftar wilayah yang dipilih pengguna,
+ * mempertahankan urutan wilayah dan warna yang sudah ditentukan.
+ */
+export function filterGrafikMakroByRegions(
+  data: GrafikMakroMulti | null | undefined,
+  selectedRegions: readonly ResolvedRegionInfo[]
+): GrafikMakroMulti | null {
+  if (!data || selectedRegions.length === 0) return null
+
+  const selectedIds = selectedRegions.map((r) => r.id)
+  const filteredIndikator: IndikatorMulti[] = []
+
+  for (const ind of data.indikator) {
+    const seriByRegionId = new Map(ind.seri.map((s) => [s.regionId, s]))
+    const filteredSeri = selectedIds
+      .map((id) => seriByRegionId.get(id))
+      .filter((s): s is SeriWilayah => Boolean(s))
+
+    if (filteredSeri.length === 0) continue
+
+    filteredIndikator.push({
+      ...ind,
+      seri: filteredSeri,
+    })
+  }
+
+  if (filteredIndikator.length === 0) return null
+
+  return {
+    tahunAwal: data.tahunAwal,
+    tahunAkhir: data.tahunAkhir,
+    regions: [...selectedRegions],
+    indikator: filteredIndikator,
   }
 }
 

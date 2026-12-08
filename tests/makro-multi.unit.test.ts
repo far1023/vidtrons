@@ -6,6 +6,7 @@ import {
   buildGrafikMakroMulti,
   buildMakroEndpointUrl,
   computeYDomain,
+  filterGrafikMakroByRegions,
   formatWilayahQueryParam,
   parseNilai,
   parseTahun,
@@ -172,7 +173,11 @@ describe("buildGrafikMakroMulti and pivotSeriByTahun", () => {
     assert.ok(res)
     assert.equal(res.tahunAwal, 2022)
     assert.equal(res.tahunAkhir, 2024)
-    assert.equal(res.regions.length, 3)
+    // Only regions that actually have macro data are included (Nasional has no rows)
+    assert.deepEqual(
+      res.regions.map((r) => r.id),
+      [14, 2]
+    )
     assert.equal(res.indikator.length, 2)
 
     const pe = res.indikator[0]
@@ -426,13 +431,16 @@ describe("T26 verification: 1 vs 5 regions, empty data, and regions without data
     assert.equal(single.indikator[0].seri[0].regionId, 14)
     assert.equal(single.indikator[0].seri[0].titik.length, 5)
 
-    // 2. Five regions (4 have data, 1 has no data)
+    // 2. Five regions (4 have data, 1 has no data -> only the 4 populated regions are returned)
     const multi5 = buildGrafikMakroMulti(rows, fiveRegions, 5)
     assert.ok(multi5)
-    assert.equal(multi5.regions.length, 5)
-    // Distinct hex colors assigned to all 5 regions
+    assert.deepEqual(
+      multi5.regions.map((r) => r.id),
+      [14, 2, 1, 13]
+    )
+    // Distinct hex colors assigned to all populated regions
     const uniqueColors = new Set(multi5.regions.map((r) => r.warna.toLowerCase()))
-    assert.equal(uniqueColors.size, 5)
+    assert.equal(uniqueColors.size, 4)
 
     const ipm = multi5.indikator[0]
     // Series only include the 4 regions that actually have data, in the requested region order
@@ -478,5 +486,50 @@ describe("T26 verification: 1 vs 5 regions, empty data, and regions without data
     // computeYDomain on empty series returns safe [0, 1] fallback
     assert.deepEqual(computeYDomain([], "garis"), [0, 1])
     assert.deepEqual(computeYDomain([], "batang"), [0, 1])
+  })
+
+  it("filters full all-region payload client-side while preserving selected region order and colors", () => {
+    const rows: MakroRow[] = [
+      { id: 1, regionId: 14, judul: "IPM", nilai: "77,58", satuan: "Indeks", tahun: "2025", tren: "naik_positif", urutan: 1, isActive: true },
+      { id: 2, regionId: 2, judul: "IPM", nilai: "76,31", satuan: "Indeks", tahun: "2025", tren: "naik_positif", urutan: 1, isActive: true },
+      { id: 3, regionId: 1, judul: "IPM", nilai: "75,9", satuan: "Indeks", tahun: "2025", tren: "naik_positif", urutan: 1, isActive: true },
+      { id: 4, regionId: 14, judul: "PDRB", nilai: "128,5", satuan: "Triliun Rp", tahun: "2025", tren: "naik_positif", urutan: 2, isActive: true },
+    ]
+
+    const fullData = buildGrafikMakroMulti(rows, fiveRegions, 5)
+    assert.ok(fullData)
+
+    // Filter to [Nasional (1), Kota Dumai (14)] in that exact order
+    const selected = resolveRegionColors([fiveRegions[2], fiveRegions[0]])
+    const filtered = filterGrafikMakroByRegions(fullData, selected)
+    assert.ok(filtered)
+    assert.equal(filtered.tahunAwal, fullData.tahunAwal)
+    assert.equal(filtered.tahunAkhir, fullData.tahunAkhir)
+    assert.deepEqual(
+      filtered.regions.map((r) => r.id),
+      [1, 14]
+    )
+    assert.equal(filtered.indikator.length, 2)
+    // IPM has both Nasional and Dumai in requested order
+    assert.deepEqual(
+      filtered.indikator[0].seri.map((s) => s.regionId),
+      [1, 14]
+    )
+    // PDRB only has Dumai
+    assert.deepEqual(
+      filtered.indikator[1].seri.map((s) => s.regionId),
+      [14]
+    )
+
+    // Filter to a region with zero data (Bengkalis id=5) -> null
+    const emptyFiltered = filterGrafikMakroByRegions(
+      fullData,
+      resolveRegionColors([fiveRegions[4]])
+    )
+    assert.equal(emptyFiltered, null)
+
+    // Null input or empty selection -> null
+    assert.equal(filterGrafikMakroByRegions(null, selected), null)
+    assert.equal(filterGrafikMakroByRegions(fullData, []), null)
   })
 })

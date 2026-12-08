@@ -57,9 +57,8 @@ async function fetchGrafikMulti(
   let orderedRegions: regionModel.RegionRow[]
 
   if (!requestedRegionIds || requestedRegionIds.length === 0) {
-    const def = await regionModel.findByKode(DEFAULT_REGION_KODE)
-    if (!def || !def.isActive) return null
-    orderedRegions = [def]
+    orderedRegions = await regionModel.all({ activeOnly: true })
+    if (orderedRegions.length === 0) return null
   } else {
     const found = await regionModel.findByIds(requestedRegionIds)
     const byId = new Map(found.filter((r) => r.isActive).map((r) => [r.id, r]))

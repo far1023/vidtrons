@@ -37,11 +37,11 @@ export function clearMakroLocalStorageCache(): void {
 }
 
 export type UseMakroDataOptions = {
-  /** Selected region IDs (at most 5). Omit or empty for the default region. */
+  /** Optional region IDs to fetch. Omit or leave empty to fetch all active regions. */
   regionIds?: readonly number[]
   /** Number of years in the chart window (defaults to 5). */
   tahun?: number
-  /** Server-rendered initial data when showing the default selection. */
+  /** Server-rendered initial dataset (all active regions for the 5-year window). */
   fallbackData?: GrafikMakroMulti | null
 }
 

@@ -7,12 +7,7 @@ import { ArrowLeft, TrendingUp } from "lucide-react"
 import { LobbyBackground } from "@/components/display/lobby-background"
 import { MakroChartsView } from "@/components/makro/makro-charts-view"
 import { buttonVariants } from "@/components/ui/button"
-import {
-  DEFAULT_WILAYAH_KODE,
-  resolveRegionsFromWilayahParam,
-} from "@/lib/makro-ekonomi"
 import { getGrafikMakroMulti } from "@/server/services/grafik-makro-ekonomi.service"
-import { getActiveRegions } from "@/server/services/region.service"
 
 export const metadata: Metadata = {
   title: "Grafik Makro Ekonomi - Bappeda Kota Dumai",
@@ -35,15 +30,7 @@ export default async function GrafikMakroEkonomiPage({
     ? resolvedParams.wilayah.join(",")
     : (resolvedParams.wilayah ?? null)
 
-  const activeRegions = await getActiveRegions()
-  const selectedRegions = resolveRegionsFromWilayahParam(
-    rawWilayah,
-    activeRegions,
-    DEFAULT_WILAYAH_KODE
-  )
-  const regionIds = selectedRegions.map((r) => r.id)
-
-  const data = await getGrafikMakroMulti({ regionIds })
+  const data = await getGrafikMakroMulti()
   const indikator = data?.indikator ?? []
 
   return (
@@ -99,7 +86,6 @@ export default async function GrafikMakroEkonomiPage({
         <Suspense fallback={null}>
           <MakroChartsView
             initialData={data}
-            availableRegions={activeRegions}
             initialWilayahParam={rawWilayah}
           />
         </Suspense>

@@ -10,22 +10,20 @@ import { Card, CardContent } from "@/components/ui/card"
 import { useMakroData } from "@/hooks/use-makro-data"
 import {
   DEFAULT_WILAYAH_KODE,
+  filterGrafikMakroByRegions,
   formatWilayahQueryParam,
   resolveRegionsFromWilayahParam,
   type GrafikMakroMulti,
-  type RegionInfo,
 } from "@/lib/makro-ekonomi"
 
 export type MakroChartsViewProps = {
   initialData?: GrafikMakroMulti | null
-  availableRegions: readonly RegionInfo[]
   initialWilayahParam?: string | null
   defaultKode?: string
 }
 
 export function MakroChartsView({
   initialData,
-  availableRegions,
   initialWilayahParam,
   defaultKode = DEFAULT_WILAYAH_KODE,
 }: MakroChartsViewProps) {
@@ -33,43 +31,45 @@ export function MakroChartsView({
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const rawWilayah = searchParams?.get("wilayah") ?? initialWilayahParam ?? null
+  const [selectedKodes, setSelectedKodes] = useState<string[] | null>(null)
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false)
+
+  // Fetch all populated regions (5-year window) once on visit; filter client-side with zero delay
+  const {
+    data: allData,
+    isLoading,
+    isValidating,
+    error,
+    refresh,
+  } = useMakroData({
+    fallbackData: initialData,
+  })
+
+  // Derive selectable regions strictly from regions present in macro data (no empty regions)
+  const availableRegions = useMemo(() => allData?.regions ?? [], [allData])
+
+  const rawSelection =
+    selectedKodes ?? searchParams?.get("wilayah") ?? initialWilayahParam ?? null
 
   const selectedRegions = useMemo(
     () =>
       resolveRegionsFromWilayahParam(
-        rawWilayah,
+        rawSelection,
         availableRegions,
         defaultKode
       ),
-    [rawWilayah, availableRegions, defaultKode]
+    [rawSelection, availableRegions, defaultKode]
   )
 
-  const selectedKodes = useMemo(
+  const resolvedKodes = useMemo(
     () => selectedRegions.map((r) => r.kode),
     [selectedRegions]
   )
 
-  const selectedRegionIds = useMemo(
-    () => selectedRegions.map((r) => r.id),
-    [selectedRegions]
+  const data = useMemo(
+    () => filterGrafikMakroByRegions(allData, selectedRegions),
+    [allData, selectedRegions]
   )
-
-  // Only pass initialData as SWR fallback when the active selection matches initialData's regions
-  const matchesInitial = useMemo(() => {
-    if (!initialData) return false
-    if (initialData.regions.length !== selectedRegionIds.length) return false
-    return initialData.regions.every(
-      (r, idx) => r.id === selectedRegionIds[idx]
-    )
-  }, [initialData, selectedRegionIds])
-
-  const [isManualRefreshing, setIsManualRefreshing] = useState(false)
-
-  const { data, isLoading, isValidating, error, refresh } = useMakroData({
-    regionIds: selectedRegionIds,
-    fallbackData: matchesInitial ? initialData : undefined,
-  })
 
   async function handleRefresh() {
     setIsManualRefreshing(true)
@@ -82,7 +82,9 @@ export function MakroChartsView({
   }
 
   function handleChangeKodes(nextKodes: string[]) {
-    const params = new URLSearchParams(searchParams?.toString() ?? "")
+    setSelectedKodes(nextKodes)
+    if (typeof window === "undefined") return
+    const params = new URLSearchParams(window.location.search)
     const formatted = formatWilayahQueryParam(nextKodes, defaultKode)
     if (formatted) {
       params.set("wilayah", formatted)
@@ -90,7 +92,7 @@ export function MakroChartsView({
       params.delete("wilayah")
     }
     const qs = params.toString()
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+    window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname)
   }
 
   return (
@@ -98,7 +100,7 @@ export function MakroChartsView({
       {availableRegions.length > 0 && (
         <RegionFilter
           regions={availableRegions}
-          selectedKodes={selectedKodes}
+          selectedKodes={resolvedKodes}
           onChange={handleChangeKodes}
           defaultKode={defaultKode}
           onRefresh={() => void handleRefresh()}
