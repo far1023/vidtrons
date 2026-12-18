@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import QRCode from "qrcode"
 import {
   ArrowDown,
@@ -162,9 +163,11 @@ export function MakroEkonomiPanel({
       </div>
 
       {/* 1:1 QR Code on the right side */}
-      <div
-        className="relative flex aspect-square h-full shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl bg-white p-2 shadow-xs ring-1 ring-emerald-950/10"
+      <Link
+        href="/grafik-makro-ekonomi"
+        className="relative flex aspect-square h-full shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl bg-white p-2 shadow-xs ring-1 ring-emerald-950/10 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none"
         title={labelText}
+        aria-label={`Buka halaman ${labelText}`}
       >
         {effectiveQr ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -187,7 +190,7 @@ export function MakroEkonomiPanel({
             </span>
           </div>
         )}
-      </div>
+      </Link>
     </Panel>
   )
 }
