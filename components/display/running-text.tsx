@@ -12,6 +12,7 @@ import { Marquee } from "@/components/display/marquee"
 import { cn } from "@/lib/utils"
 
 export type RunningTextMusicStatus = {
+  title: string
   isPlaying: boolean
   blockedByAutoplay: boolean
   onPlay: () => void
@@ -81,7 +82,7 @@ export function RunningText({
               className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-emerald-200 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
             >
               <Disc3 className="size-[1.1em] shrink-0 text-emerald-300" />
-              <span className="font-medium">Putar Musik</span>
+              <span className="font-medium">Putar</span>
             </button>
           ) : (
             <Popover>
@@ -96,7 +97,7 @@ export function RunningText({
                   }
                 />
                 <span className="font-medium">
-                  {music.isPlaying ? "Playing" : "Musik Dijeda"}
+                  {music.isPlaying ? "Memainkan" : "Dijeda"}
                 </span>
               </PopoverTrigger>
               <PopoverContent
@@ -120,11 +121,11 @@ export function RunningText({
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
-                      Pemutar Musik
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {music.title}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {music.isPlaying ? "Sedang diputar" : "Dijeda"}
+                      {music.isPlaying ? "Memainkan" : "Dijeda"}
                     </p>
                   </div>
                 </div>

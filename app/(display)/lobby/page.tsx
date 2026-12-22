@@ -91,6 +91,7 @@ export default function DisplayPage() {
         music={
           musicPlayer.activeTrack
             ? {
+                title: musicPlayer.activeTitle,
                 isPlaying: musicPlayer.isPlaying,
                 blockedByAutoplay: musicPlayer.blockedByAutoplay,
                 onPlay: musicPlayer.tryPlay,

@@ -20,6 +20,7 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
   const {
     audioRef,
     activeUrl,
+    activeTitle,
     isSingle,
     blockedByAutoplay,
     tryPlay,
@@ -36,9 +37,9 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
       return
     }
 
-    toast("Musik latar siap diputar", {
+    toast(activeTitle, {
       id: AUTOPLAY_TOAST_ID,
-      description: "Tekan OK di remote atau klik untuk memutar musik latar.",
+      description: "Tekan OK di remote atau klik untuk memutar.",
       duration: Infinity,
       icon: (
         <Disc3
@@ -47,7 +48,7 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
         />
       ),
       action: {
-        label: "Putar Musik",
+        label: "Putar",
         onClick: () => tryPlay(),
       },
     })
@@ -55,7 +56,7 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
     return () => {
       toast.dismiss(AUTOPLAY_TOAST_ID)
     }
-  }, [blockedByAutoplay, activeUrl, tryPlay])
+  }, [blockedByAutoplay, activeUrl, activeTitle, tryPlay])
 
   if (!activeUrl) return null
 

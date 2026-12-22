@@ -12,6 +12,17 @@ export type MusicItem = {
 const FAILED_COOLDOWN_MS = 30_000
 const EMPTY_RETRY_MS = 5_000
 
+function titleFromUrl(url: string): string {
+  try {
+    const pathname = new URL(url).pathname
+    const filename = decodeURIComponent(pathname.split("/").pop() || "")
+    const clean = filename.replace(/\.[^.]+$/, "").trim()
+    return clean || "Musik"
+  } catch {
+    return "Musik"
+  }
+}
+
 export function useMusicPlayer(playlist?: MusicItem[]) {
   const items = (playlist ?? []).filter((item) => item.url)
 
@@ -47,8 +58,12 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
       : pickNext(null)
 
   const activeTrack = activeUrl
-    ? (items.find((i) => i.url === activeUrl) ?? null)
+    ? (items.find((i) => i.url === currentUrl) ??
+      items.find((i) => i.url === activeUrl) ??
+      null)
     : null
+  const activeTitle =
+    activeTrack?.judul?.trim() || (activeUrl ? titleFromUrl(activeUrl) : "Musik")
 
   const nextUrl = activeUrl ? pickNext(activeUrl) : null
   const isSingle = !nextUrl || nextUrl === activeUrl
@@ -173,6 +188,7 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
     audioRef,
     activeUrl,
     activeTrack,
+    activeTitle,
     isSingle,
     isPlaying,
     blockedByAutoplay,
