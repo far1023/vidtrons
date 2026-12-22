@@ -36,7 +36,8 @@ const EMPTY_RETRY_MS = 5_000
  * new video element is created. On these devices the element must not be
  * created/destroyed repeatedly, and the hidden preload element is disabled.
  */
-const TV_BROWSER_PATTERN = /Tizen|SMART-?TV|Web0S|WebOS|HbbTV/i
+const TV_BROWSER_PATTERN =
+  /Tizen|SMART-?TV|Web0S|WebOS|HbbTV|Android.*TV|BRAVIA|GoogleTV|AFT[A-Z]|VIDAA|NetCast|Hisense|Philips/i
 
 export function VideoPanel({
   playlist,
@@ -66,6 +67,7 @@ export function VideoPanel({
   const needsReloadRef = useRef(false)
   const [isTvBrowser, setIsTvBrowser] = useState(false)
 
+  // All videos are failing: re-check periodically until one is playable
   useEffect(() => {
     setIsTvBrowser(TV_BROWSER_PATTERN.test(navigator.userAgent))
   }, [])
@@ -153,6 +155,7 @@ export function VideoPanel({
   useEffect(() => clearTimer, [activeUrl, clearTimer])
 
   // Connection restored: retry all videos that previously failed
+  // All videos are failing: re-check periodically until one is playable
   useEffect(() => {
     const handleOnline = () => {
       failedRef.current = {}
@@ -163,6 +166,7 @@ export function VideoPanel({
   }, [])
 
   // Tab/screen active again: make sure the video keeps playing
+  // All videos are failing: re-check periodically until one is playable
   useEffect(() => {
     const handleVisible = () => {
       if (!document.hidden) void videoRef.current?.play()?.catch(() => {})
@@ -193,6 +197,14 @@ export function VideoPanel({
     }
   }, [])
 
+  // Enforce silent video imperatively so TV decoders never output video sound.
+  useEffect(() => {
+    const el = videoRef.current
+    if (!el) return
+    el.defaultMuted = true
+    el.muted = true
+    el.volume = 0
+  }, [videoSrc])
   // All videos are failing: re-check periodically until one is playable
   useEffect(() => {
     if (items.length === 0 || activeVideo) return

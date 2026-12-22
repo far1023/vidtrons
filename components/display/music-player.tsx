@@ -67,8 +67,9 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
       autoPlay
       loop={isSingle}
       preload="auto"
+      tabIndex={-1}
       aria-hidden="true"
-      className="hidden"
+      className="pointer-events-none fixed top-0 left-0 size-px opacity-0"
       onLoadedData={handleLoadedData}
       onPlay={handlePlay}
       onPause={handlePause}
