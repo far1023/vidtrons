@@ -21,6 +21,7 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
     audioRef,
     activeUrl,
     activeTitle,
+    useElementFallback,
     isSingle,
     blockedByAutoplay,
     tryPlay,
@@ -58,7 +59,7 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
     }
   }, [blockedByAutoplay, activeUrl, activeTitle, tryPlay])
 
-  if (!activeUrl) return null
+  if (!activeUrl || !useElementFallback) return null
 
   return (
     <audio
