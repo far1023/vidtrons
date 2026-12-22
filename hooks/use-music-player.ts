@@ -9,6 +9,8 @@ export type MusicItem = {
   urutan?: number
 }
 
+export type MusicConsent = "pending" | "accepted" | "rejected"
+
 const FAILED_COOLDOWN_MS = 30_000
 const EMPTY_RETRY_MS = 5_000
 const PAUSE_RECOVERY_DELAY_MS = 350
@@ -39,18 +41,21 @@ function getAudioContextClass(): typeof AudioContext | null {
 }
 
 /**
- * Plays background music using Web Audio API (AudioContext) first so it does not
- * contend with <video> for Samsung Tizen's single hardware media pipeline.
- * Falls back to <audio> if Web Audio fetch/decode fails (e.g. missing CORS headers).
+ * Manages background music playback with explicit user confirmation.
+ * No audio asset is fetched or rendered until `confirm()` is called.
+ * Uses Web Audio API first (to avoid Tizen's single-HTMLMediaElement lock)
+ * and falls back to <audio> if CORS blocks fetch/decode.
  */
 export function useMusicPlayer(playlist?: MusicItem[]) {
   const items = (playlist ?? []).filter((item) => item.url)
+
+  const [consent, setConsent] = useState<MusicConsent>("pending")
+  const isConfirmed = consent === "accepted"
 
   const failedRef = useRef<Record<string, number>>({})
   const [currentUrl, setCurrentUrl] = useState<string | null>(null)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
 
-  // Playback mode: "webaudio" avoids Tizen's single-HTMLMediaElement lock; "element" is fallback.
   const [useElementFallback, setUseElementFallback] = useState(false)
 
   // <audio> fallback refs
@@ -67,7 +72,6 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
   const offsetRef = useRef(0)
 
   const manuallyPausedRef = useRef(false)
-  const [blockedByAutoplay, setBlockedByAutoplay] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
 
   const isPlayable = (url: string) => {
@@ -130,24 +134,30 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
     return audioCtxRef.current
   }, [])
 
-  const fail = useCallback((url: string) => {
-    console.warn("Musik dilewati (gagal dimuat):", url)
-    failedRef.current[url] = Date.now()
-    needsReloadRef.current = true
-    setIsPlaying(false)
-    setCurrentUrl((prev) => {
-      const start = prev ? items.findIndex((i) => i.url === prev) : -1
-      for (let step = 1; step <= items.length; step++) {
-        const candidate = items[(start + step + items.length) % items.length]
-        const failedAt = failedRef.current[candidate.url]
-        if (failedAt === undefined || Date.now() - failedAt > FAILED_COOLDOWN_MS) {
-          return candidate.url
+  const fail = useCallback(
+    (url: string) => {
+      console.warn("Musik dilewati (gagal dimuat):", url)
+      failedRef.current[url] = Date.now()
+      needsReloadRef.current = true
+      setIsPlaying(false)
+      setCurrentUrl((prev) => {
+        const start = prev ? items.findIndex((i) => i.url === prev) : -1
+        for (let step = 1; step <= items.length; step++) {
+          const candidate = items[(start + step + items.length) % items.length]
+          const failedAt = failedRef.current[candidate.url]
+          if (
+            failedAt === undefined ||
+            Date.now() - failedAt > FAILED_COOLDOWN_MS
+          ) {
+            return candidate.url
+          }
         }
-      }
-      return null
-    })
-    rerender()
-  }, [items])
+        return null
+      })
+      rerender()
+    },
+    [items]
+  )
 
   const startWebAudioBuffer = useCallback(
     async (url: string, buffer: AudioBuffer, offsetSeconds: number) => {
@@ -158,12 +168,11 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
         try {
           await ctx.resume()
         } catch {
-          // resume without gesture may stay suspended
+          // ignore
         }
       }
 
       if (ctx.state !== "running") {
-        setBlockedByAutoplay(true)
         setIsPlaying(false)
         return
       }
@@ -195,14 +204,38 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
       offsetRef.current = safeOffset
       sourceRef.current = source
       source.start(0, safeOffset)
-      setBlockedByAutoplay(false)
       setIsPlaying(true)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ensureAudioContext, isSingle, stopWebAudioSource]
   )
 
+  const confirm = useCallback(() => {
+    manuallyPausedRef.current = false
+    // Create/resume AudioContext synchronously inside the user gesture handler.
+    const ctx = ensureAudioContext()
+    if (ctx && ctx.state === "suspended") {
+      void ctx.resume().catch(() => {})
+    }
+    setConsent("accepted")
+  }, [ensureAudioContext])
+
+  const reject = useCallback(() => {
+    clearRecoveryTimer()
+    manuallyPausedRef.current = true
+    stopWebAudioSource()
+    bufferRef.current = null
+    offsetRef.current = 0
+    setIsPlaying(false)
+    setConsent("rejected")
+  }, [clearRecoveryTimer, stopWebAudioSource])
+
   const tryPlay = useCallback(() => {
+    if (!isConfirmed) {
+      confirm()
+      return
+    }
+
     clearRecoveryTimer()
     manuallyPausedRef.current = false
 
@@ -212,18 +245,7 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
       } else {
         const ctx = ensureAudioContext()
         if (ctx && ctx.state === "suspended") {
-          void ctx.resume().then(() => {
-            if (ctx.state === "running") {
-              setBlockedByAutoplay(false)
-              if (activeUrl && bufferRef.current && !manuallyPausedRef.current) {
-                void startWebAudioBuffer(
-                  activeUrl,
-                  bufferRef.current,
-                  offsetRef.current
-                )
-              }
-            }
-          }).catch(() => {})
+          void ctx.resume().catch(() => {})
         }
       }
       return
@@ -236,20 +258,18 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
       promise
         .then(() => {
           pauseRecoveryCountRef.current = 0
-          setBlockedByAutoplay(false)
           setIsPlaying(true)
         })
-        .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === "NotAllowedError") {
-            setBlockedByAutoplay(true)
-            setIsPlaying(false)
-          }
+        .catch(() => {
+          setIsPlaying(false)
         })
     }
   }, [
     activeUrl,
     clearRecoveryTimer,
+    confirm,
     ensureAudioContext,
+    isConfirmed,
     startWebAudioBuffer,
     useElementFallback,
   ])
@@ -292,9 +312,9 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
     setIsPlaying(false)
   }, [clearRecoveryTimer, stopWebAudioSource, useElementFallback])
 
-  // Load & decode track via Web Audio API whenever activeUrl changes.
+  // Fetch & decode audio only AFTER user confirmation.
   useEffect(() => {
-    if (useElementFallback || !activeUrl) return
+    if (!isConfirmed || useElementFallback || !activeUrl) return
 
     const ctx = ensureAudioContext()
     if (!ctx) {
@@ -339,6 +359,7 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
   }, [
     activeUrl,
     ensureAudioContext,
+    isConfirmed,
     startWebAudioBuffer,
     stopWebAudioSource,
     useElementFallback,
@@ -361,53 +382,42 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
       | (HTMLAudioElement & { disableRemotePlayback?: boolean })
       | null
     if (el) el.disableRemotePlayback = true
-  }, [activeUrl, useElementFallback])
+  }, [activeUrl, isConfirmed, useElementFallback])
 
   useEffect(() => clearRecoveryTimer, [activeUrl, clearRecoveryTimer])
 
   // Connection restored: retry all tracks that previously failed.
   useEffect(() => {
+    if (!isConfirmed) return
     const handleOnline = () => {
       failedRef.current = {}
       rerender()
     }
     window.addEventListener("online", handleOnline)
     return () => window.removeEventListener("online", handleOnline)
-  }, [])
+  }, [isConfirmed])
 
   // Resume playback when tab/screen becomes visible again.
   useEffect(() => {
+    if (!isConfirmed) return
     const handleVisible = () => {
       if (!document.hidden && activeUrl && !manuallyPausedRef.current) tryPlay()
     }
     document.addEventListener("visibilitychange", handleVisible)
     return () => document.removeEventListener("visibilitychange", handleVisible)
-  }, [activeUrl, tryPlay])
-
-  // Unlock audio on first remote key press or pointer interaction if autoplay was blocked.
-  useEffect(() => {
-    if (!blockedByAutoplay || !activeUrl) return
-    const unlock = () => {
-      tryPlay()
-    }
-    window.addEventListener("pointerdown", unlock, { once: true })
-    window.addEventListener("keydown", unlock, { once: true })
-    return () => {
-      window.removeEventListener("pointerdown", unlock)
-      window.removeEventListener("keydown", unlock)
-    }
-  }, [blockedByAutoplay, activeUrl, tryPlay])
+  }, [activeUrl, isConfirmed, tryPlay])
 
   // All tracks failing: re-check periodically until one is playable.
   useEffect(() => {
-    if (items.length === 0 || activeUrl) return
+    if (!isConfirmed || items.length === 0 || activeUrl) return
     const timer = setTimeout(rerender, EMPTY_RETRY_MS)
     return () => clearTimeout(timer)
   })
 
   // Retry a previously failed track when its cooldown expires (<audio> fallback).
   useEffect(() => {
-    if (!useElementFallback || !activeUrl || !needsReloadRef.current) return
+    if (!isConfirmed || !useElementFallback || !activeUrl || !needsReloadRef.current)
+      return
     needsReloadRef.current = false
     const el = audioRef.current
     if (el) {
@@ -421,7 +431,6 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
     if (!activeUrl) {
       stopWebAudioSource()
       setIsPlaying(false)
-      setBlockedByAutoplay(false)
     }
   }, [activeUrl, stopWebAudioSource])
 
@@ -441,15 +450,19 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
     activeUrl,
     activeTrack,
     activeTitle,
+    consent,
+    isConfirmed,
     useElementFallback,
     isSingle,
     isPlaying,
-    blockedByAutoplay,
+    confirm,
+    reject,
     tryPlay,
     pause,
     stop,
     handleLoadedData: () => {
-      if (useElementFallback && !manuallyPausedRef.current) tryPlay()
+      if (isConfirmed && useElementFallback && !manuallyPausedRef.current)
+        tryPlay()
     },
     handleEnded,
     handleError: () => activeUrl && fail(activeUrl),
@@ -457,12 +470,12 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
       clearRecoveryTimer()
       pauseRecoveryCountRef.current = 0
       setIsPlaying(true)
-      setBlockedByAutoplay(false)
     },
     handlePause: () => {
       setIsPlaying(false)
       const el = audioRef.current
       if (
+        !isConfirmed ||
         !useElementFallback ||
         !el ||
         el.ended ||

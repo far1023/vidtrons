@@ -5,7 +5,10 @@ import { BrandingLogos } from "@/components/display/branding-logos"
 import { HeaderBar } from "@/components/display/header-bar"
 import { LobbyBackground } from "@/components/display/lobby-background"
 import { MakroEkonomiPanel } from "@/components/display/makro-ekonomi-panel"
-import { MusicPlayer } from "@/components/display/music-player"
+import {
+  MusicConfirmToast,
+  MusicPlayer,
+} from "@/components/display/music-player"
 import { PengumumanPanel } from "@/components/display/pengumuman-panel"
 import { PromoPanel } from "@/components/display/promo-panel"
 import { RunningText } from "@/components/display/running-text"
@@ -92,8 +95,10 @@ export default function DisplayPage() {
           musicPlayer.activeTrack
             ? {
                 title: musicPlayer.activeTitle,
+                consent: musicPlayer.consent,
                 isPlaying: musicPlayer.isPlaying,
-                blockedByAutoplay: musicPlayer.blockedByAutoplay,
+                onConfirm: musicPlayer.confirm,
+                onReject: musicPlayer.reject,
                 onPlay: musicPlayer.tryPlay,
                 onPause: musicPlayer.pause,
                 onStop: musicPlayer.stop,
@@ -101,7 +106,8 @@ export default function DisplayPage() {
             : null
         }
       />
-      <MusicPlayer player={musicPlayer} />
+      <MusicConfirmToast player={musicPlayer} />
+      {musicPlayer.isConfirmed && <MusicPlayer player={musicPlayer} />}
     </div>
   )
 }

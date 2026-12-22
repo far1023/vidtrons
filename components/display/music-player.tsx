@@ -5,26 +5,63 @@ import { Disc3 } from "lucide-react"
 import { toast } from "sonner"
 import type { useMusicPlayer } from "@/hooks/use-music-player"
 
-const AUTOPLAY_TOAST_ID = "lobby-music-autoplay"
+const CONFIRM_TOAST_ID = "lobby-music-confirm"
+
+export type MusicConfirmToastProps = {
+  player: ReturnType<typeof useMusicPlayer>
+}
+
+/**
+ * Prompts the user to confirm before any music asset is fetched or played.
+ * Dismissed automatically once the user accepts or rejects.
+ */
+export function MusicConfirmToast({ player }: MusicConfirmToastProps) {
+  const { activeUrl, activeTitle, consent, confirm, reject } = player
+
+  useEffect(() => {
+    if (!activeUrl || consent !== "pending") {
+      toast.dismiss(CONFIRM_TOAST_ID)
+      return
+    }
+
+    toast(activeTitle, {
+      id: CONFIRM_TOAST_ID,
+      description: "Putar musik latar?",
+      duration: Infinity,
+      icon: <Disc3 className="size-4 text-emerald-600" />,
+      action: {
+        label: "Putar",
+        onClick: () => confirm(),
+      },
+      cancel: {
+        label: "Tolak",
+        onClick: () => reject(),
+      },
+    })
+
+    return () => {
+      toast.dismiss(CONFIRM_TOAST_ID)
+    }
+  }, [activeUrl, activeTitle, consent, confirm, reject])
+
+  return null
+}
 
 export type MusicPlayerProps = {
   player: ReturnType<typeof useMusicPlayer>
 }
 
 /**
- * Hidden <audio> element paired with a Smart TV autoplay prompt toast.
- * When the browser blocks unmuted autoplay, a toast with a rotating disc
- * prompts for any remote key press, click, or button action to start audio.
+ * Rendered only after user confirmation. Keeps <audio> fallback off-screen
+ * without display:none so Smart TVs do not suspend it.
  */
 export function MusicPlayer({ player }: MusicPlayerProps) {
   const {
     audioRef,
     activeUrl,
-    activeTitle,
+    isConfirmed,
     useElementFallback,
     isSingle,
-    blockedByAutoplay,
-    tryPlay,
     handleLoadedData,
     handleEnded,
     handleError,
@@ -32,34 +69,7 @@ export function MusicPlayer({ player }: MusicPlayerProps) {
     handlePause,
   } = player
 
-  useEffect(() => {
-    if (!blockedByAutoplay || !activeUrl) {
-      toast.dismiss(AUTOPLAY_TOAST_ID)
-      return
-    }
-
-    toast(activeTitle, {
-      id: AUTOPLAY_TOAST_ID,
-      description: "Tekan OK di remote atau klik untuk memutar.",
-      duration: Infinity,
-      icon: (
-        <Disc3
-          className="size-4 animate-spin text-emerald-600"
-          style={{ animationDuration: "3s" }}
-        />
-      ),
-      action: {
-        label: "Putar",
-        onClick: () => tryPlay(),
-      },
-    })
-
-    return () => {
-      toast.dismiss(AUTOPLAY_TOAST_ID)
-    }
-  }, [blockedByAutoplay, activeUrl, activeTitle, tryPlay])
-
-  if (!activeUrl || !useElementFallback) return null
+  if (!isConfirmed || !activeUrl || !useElementFallback) return null
 
   return (
     <audio
