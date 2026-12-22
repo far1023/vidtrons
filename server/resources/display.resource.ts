@@ -23,6 +23,7 @@ export function toDisplayResource(data: {
   }>;
   promos: Array<{ id: number; judul: string; gambarUrl: string; urutan: number }>;
   videos: Array<{ id: number; judul: string; url: string; urutan: number }>;
+  musics: Array<{ id: number; judul: string; url: string; urutan: number }>;
   makroEkonomiList: Array<{
     id: number;
     judul: string;
@@ -77,6 +78,12 @@ export function toDisplayResource(data: {
       judul: v.judul,
       url: v.url,
       urutan: v.urutan,
+    })),
+    music: data.musics.map((m) => ({
+      id: m.id,
+      judul: m.judul,
+      url: m.url,
+      urutan: m.urutan,
     })),
     makroEkonomi: data.makroEkonomiList.map((m) => ({
       id: m.id,

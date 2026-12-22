@@ -157,6 +157,7 @@ export function useDisplayData(options?: UseDisplayDataOptions) {
             "running-text": "runningText",
             promo: "promo",
             video: "video",
+            music: "music",
             makroEkonomi: "makroEkonomi",
             "makro-ekonomi": "makroEkonomi",
             setting: "setting",

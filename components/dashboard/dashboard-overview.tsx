@@ -14,6 +14,7 @@ import {
   MapPin,
   MessageSquareText,
   MonitorPlay,
+  Music,
   TrendingUp,
   Users,
   type LucideIcon,
@@ -72,6 +73,12 @@ const STAT_CARDS: Array<{
     href: "/video",
     icon: Film,
     emptyHint: "Panel video tidak memutar apa pun",
+  },
+  {
+    key: "music",
+    label: "Daftar Musik",
+    href: "/music",
+    icon: Music,
   },
   {
     key: "makroEkonomi",

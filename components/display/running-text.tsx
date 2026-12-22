@@ -1,6 +1,23 @@
+"use client"
+
+import { Disc3, Pause, Play, Square } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { labels } from "@/lib/labels"
 import { Marquee } from "@/components/display/marquee"
 import { cn } from "@/lib/utils"
+
+export type RunningTextMusicStatus = {
+  isPlaying: boolean
+  blockedByAutoplay: boolean
+  onPlay: () => void
+  onPause: () => void
+  onStop: () => void
+}
 
 export type RunningTextProps = {
   items?: { id?: number; isi: string }[]
@@ -9,6 +26,8 @@ export type RunningTextProps = {
   speed?: number
   /** Extra automatic messages (e.g. air quality info), appended after the items */
   extraMessages?: (string | null | undefined)[]
+  /** Optional background music status shown on the right end of the bar */
+  music?: RunningTextMusicStatus | null
 }
 
 export function RunningText({
@@ -16,6 +35,7 @@ export function RunningText({
   className,
   speed = 90,
   extraMessages,
+  music,
 }: RunningTextProps) {
   const base = items?.length ? items.map((item) => item.isi) : []
   const extras = (extraMessages ?? []).filter((m): m is string => Boolean(m))
@@ -51,6 +71,102 @@ export function RunningText({
           </span>
         ))}
       </Marquee>
+
+      {music && (
+        <div className="relative z-10 flex shrink-0 items-center border-l border-white/15 bg-emerald-950/80 px-4 text-[clamp(0.8rem,0.95vw,1.1rem)] shadow-[-8px_0_16px_-4px_rgba(0,0,0,0.3)] sm:px-5">
+          {music.blockedByAutoplay ? (
+            <button
+              type="button"
+              onClick={music.onPlay}
+              className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-emerald-200 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
+            >
+              <Disc3 className="size-[1.1em] shrink-0 text-emerald-300" />
+              <span className="font-medium">Putar Musik</span>
+            </button>
+          ) : (
+            <Popover>
+              <PopoverTrigger className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-emerald-100 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none">
+                <Disc3
+                  className={cn(
+                    "size-[1.1em] shrink-0 text-emerald-300",
+                    music.isPlaying && "animate-spin"
+                  )}
+                  style={
+                    music.isPlaying ? { animationDuration: "4s" } : undefined
+                  }
+                />
+                <span className="font-medium">
+                  {music.isPlaying ? "Playing" : "Musik Dijeda"}
+                </span>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="end"
+                sideOffset={8}
+                className="w-60 gap-3 p-3.5"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700">
+                    <Disc3
+                      className={cn(
+                        "size-5",
+                        music.isPlaying && "animate-spin"
+                      )}
+                      style={
+                        music.isPlaying
+                          ? { animationDuration: "4s" }
+                          : undefined
+                      }
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      Pemutar Musik
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {music.isPlaying ? "Sedang diputar" : "Dijeda"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {music.isPlaying ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={music.onPause}
+                    >
+                      <Pause className="mr-1.5 size-4" />
+                      Jeda
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      className="flex-1"
+                      onClick={music.onPlay}
+                    >
+                      <Play className="mr-1.5 size-4" />
+                      Putar
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={music.onStop}
+                  >
+                    <Square className="mr-1.5 size-4" />
+                    Stop
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
+        </div>
+      )}
     </div>
   )
 }

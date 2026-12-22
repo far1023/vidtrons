@@ -86,6 +86,15 @@ export const video = pgTable("video", {
   ...timestamps,
 })
 
+export const music = pgTable("music", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  judul: text("judul").notNull(),
+  url: text("url").notNull(),
+  urutan: integer("urutan").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  ...timestamps,
+})
+
 /**
  * Administrative regions: nasional (kode "00"), provinsi ("14"), kabupaten/kota
  * ("14.72"), coded per Kemendagri. Seeded inside the migration; only `warna`

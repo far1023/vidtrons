@@ -10,5 +10,6 @@ export type DisplayPanelKey =
   | "runningText"
   | "promo"
   | "video"
+  | "music"
   | "makroEkonomi"
   | "setting";

@@ -8,6 +8,7 @@ import * as pengumumanModel from "@/server/models/pengumuman.model"
 import * as agendaModel from "@/server/models/agenda.model"
 import * as promoModel from "@/server/models/promo.model"
 import * as videoModel from "@/server/models/video.model"
+import * as musicModel from "@/server/models/music.model"
 import * as makroEkonomiModel from "@/server/models/makro-ekonomi.model"
 import * as regionModel from "@/server/models/region.model"
 import {
@@ -56,6 +57,7 @@ async function fetchRawDisplayFeed(
     agendaList,
     promos,
     videos,
+    musics,
   ] = await Promise.all([
     settingModel.getMap(),
     runningTextModel.active(),
@@ -63,6 +65,7 @@ async function fetchRawDisplayFeed(
     agendaModel.upcoming(todayDateStr, endDateStr),
     promoModel.active(),
     videoModel.active(),
+    musicModel.active(),
   ])
   const makroEkonomiList = await activeMakroForDisplay(settingsMap)
 
@@ -73,6 +76,7 @@ async function fetchRawDisplayFeed(
     agendaList,
     promos,
     videos,
+    musics,
     makroEkonomiList,
   })
 }
@@ -115,7 +119,11 @@ async function loadDisplayFeed(): Promise<DisplayFeedData> {
 export async function getDisplayFeed(): Promise<DisplayFeedData> {
   const feed = await loadDisplayFeed()
   // Spread creates a new object, so cached data is not mutated
-  return { ...feed, video: await signVideos(feed.video) }
+  const [video, music] = await Promise.all([
+    signVideos(feed.video),
+    signVideos(feed.music ?? []),
+  ])
+  return { ...feed, video, music }
 }
 
 /**
@@ -176,6 +184,17 @@ export async function getPanelFeed(panel: string): Promise<unknown> {
           judul: v.judul,
           url: v.url,
           urutan: v.urutan,
+        }))
+      )
+    }
+    case "music": {
+      const list = await musicModel.active()
+      return signVideos(
+        list.map((m) => ({
+          id: m.id,
+          judul: m.judul,
+          url: m.url,
+          urutan: m.urutan,
         }))
       )
     }

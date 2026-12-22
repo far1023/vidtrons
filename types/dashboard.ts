@@ -12,6 +12,7 @@ export interface DashboardOverview {
     runningText: ContentStat;
     promo: ContentStat;
     video: ContentStat;
+    music: ContentStat;
     makroEkonomi: ContentStat;
   };
   totalPengguna: number;

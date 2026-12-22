@@ -20,6 +20,8 @@ export const config = {
     "/promo/:path*",
     "/video",
     "/video/:path*",
+    "/music",
+    "/music/:path*",
     "/makro-ekonomi",
     "/makro-ekonomi/:path*",
     "/pengaturan",

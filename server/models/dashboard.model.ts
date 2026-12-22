@@ -6,6 +6,7 @@ import {
   agenda,
   kategori,
   makroEkonomi,
+  music,
   pengumuman,
   promo,
   runningText,
@@ -38,6 +39,7 @@ export async function contentCounts() {
     runningTextCount,
     promoCount,
     videoCount,
+    musicCount,
     makroEkonomiCount,
   ] = await Promise.all([
     countContent(pengumuman),
@@ -45,6 +47,7 @@ export async function contentCounts() {
     countContent(runningText),
     countContent(promo),
     countContent(video),
+    countContent(music),
     countContent(makroEkonomi),
   ]);
 
@@ -54,6 +57,7 @@ export async function contentCounts() {
     runningText: runningTextCount,
     promo: promoCount,
     video: videoCount,
+    music: musicCount,
     makroEkonomi: makroEkonomiCount,
   };
 }

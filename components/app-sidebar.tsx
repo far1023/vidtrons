@@ -11,6 +11,7 @@ import {
   MapPin,
   Megaphone,
   MessageSquareText,
+  Music,
   Settings,
   TrendingUp,
   User,
@@ -59,6 +60,11 @@ const data = {
       title: "Daftar Video",
       url: "/video",
       icon: Film,
+    },
+    {
+      title: "Daftar Musik",
+      url: "/music",
+      icon: Music,
     },
     {
       title: "Makro Ekonomi",

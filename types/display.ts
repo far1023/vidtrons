@@ -39,6 +39,12 @@ export interface DisplayFeedData {
     url: string;
     urutan: number;
   }>;
+  music: Array<{
+    id: number;
+    judul: string;
+    url: string;
+    urutan: number;
+  }>;
   makroEkonomi: Array<{
     id: number;
     judul: string;

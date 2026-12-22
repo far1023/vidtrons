@@ -5,6 +5,7 @@ import { BrandingLogos } from "@/components/display/branding-logos"
 import { HeaderBar } from "@/components/display/header-bar"
 import { LobbyBackground } from "@/components/display/lobby-background"
 import { MakroEkonomiPanel } from "@/components/display/makro-ekonomi-panel"
+import { MusicPlayer } from "@/components/display/music-player"
 import { PengumumanPanel } from "@/components/display/pengumuman-panel"
 import { PromoPanel } from "@/components/display/promo-panel"
 import { RunningText } from "@/components/display/running-text"
@@ -12,6 +13,7 @@ import { VideoPanel } from "@/components/display/video-panel"
 import { WaktuPanel } from "@/components/display/waktu-panel"
 import { useDisplayData } from "@/hooks/use-display-data"
 import { useMidnightRefresh } from "@/hooks/use-midnight-refresh"
+import { useMusicPlayer } from "@/hooks/use-music-player"
 import { usePrayerWeather } from "@/hooks/use-prayer-weather"
 import { buildAirQualityAdvisory } from "@/lib/air-quality"
 import { buildSkpReminder } from "@/lib/skp-reminder"
@@ -26,10 +28,14 @@ export default function DisplayPage() {
   useMidnightRefresh()
   const { data } = useDisplayData({ pusherKey, pusherCluster })
   const prayerWeather = usePrayerWeather()
+  const musicPlayer = useMusicPlayer(data?.music)
   // The page reloads at midnight, so the reminder window is re-evaluated daily.
   const skpReminder = useMemo(() => buildSkpReminder(), [])
   const pengumumanItems = useMemo(
-    () => (skpReminder ? [skpReminder, ...(data?.pengumuman ?? [])] : data?.pengumuman),
+    () =>
+      skpReminder
+        ? [skpReminder, ...(data?.pengumuman ?? [])]
+        : data?.pengumuman,
     [skpReminder, data?.pengumuman]
   )
 
@@ -82,7 +88,19 @@ export default function DisplayPage() {
       <RunningText
         items={data?.runningText}
         extraMessages={[buildAirQualityAdvisory(prayerWeather.airQuality)]}
+        music={
+          musicPlayer.activeTrack
+            ? {
+                isPlaying: musicPlayer.isPlaying,
+                blockedByAutoplay: musicPlayer.blockedByAutoplay,
+                onPlay: musicPlayer.tryPlay,
+                onPause: musicPlayer.pause,
+                onStop: musicPlayer.stop,
+              }
+            : null
+        }
       />
+      <MusicPlayer player={musicPlayer} />
     </div>
   )
 }
