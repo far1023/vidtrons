@@ -11,8 +11,6 @@ export type MusicItem = {
 
 const FAILED_COOLDOWN_MS = 30_000
 const EMPTY_RETRY_MS = 5_000
-const PAUSE_RECOVERY_DELAY_MS = 350
-const MAX_PAUSE_RECOVERIES = 5
 
 function titleFromUrl(url: string): string {
   try {
@@ -34,8 +32,6 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const needsReloadRef = useRef(false)
   const manuallyPausedRef = useRef(false)
-  const pauseRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pauseRecoveryCountRef = useRef(0)
   const [blockedByAutoplay, setBlockedByAutoplay] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
 
@@ -62,7 +58,9 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
       : pickNext(null)
 
   const activeTrack = activeUrl
-    ? (items.find((i) => i.url === activeUrl) ?? null)
+    ? (items.find((i) => i.url === currentUrl) ??
+      items.find((i) => i.url === activeUrl) ??
+      null)
     : null
   const activeTitle =
     activeTrack?.judul?.trim() || (activeUrl ? titleFromUrl(activeUrl) : "Musik")
@@ -70,23 +68,14 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
   const nextUrl = activeUrl ? pickNext(activeUrl) : null
   const isSingle = !nextUrl || nextUrl === activeUrl
 
-  const clearRecoveryTimer = useCallback(() => {
-    if (pauseRecoveryTimerRef.current) {
-      clearTimeout(pauseRecoveryTimerRef.current)
-      pauseRecoveryTimerRef.current = null
-    }
-  }, [])
-
   const tryPlay = useCallback(() => {
     const el = audioRef.current
     if (!el) return
-    clearRecoveryTimer()
     manuallyPausedRef.current = false
     const promise = el.play()
     if (promise) {
       promise
         .then(() => {
-          pauseRecoveryCountRef.current = 0
           setBlockedByAutoplay(false)
           setIsPlaying(true)
         })
@@ -97,26 +86,24 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
           }
         })
     }
-  }, [clearRecoveryTimer])
+  }, [])
 
   const pause = useCallback(() => {
     const el = audioRef.current
-    clearRecoveryTimer()
     manuallyPausedRef.current = true
     if (el) el.pause()
     setIsPlaying(false)
-  }, [clearRecoveryTimer])
+  }, [])
 
   const stop = useCallback(() => {
     const el = audioRef.current
-    clearRecoveryTimer()
     manuallyPausedRef.current = true
     if (el) {
       el.pause()
       el.currentTime = 0
     }
     setIsPlaying(false)
-  }, [clearRecoveryTimer])
+  }, [])
 
   const fail = (url: string) => {
     console.warn("Musik dilewati (gagal dimuat):", url)
@@ -178,15 +165,6 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
     }
   })
 
-  useEffect(() => {
-    const el = audioRef.current as
-      | (HTMLAudioElement & { disableRemotePlayback?: boolean })
-      | null
-    if (el) el.disableRemotePlayback = true
-  }, [activeUrl])
-
-  useEffect(() => clearRecoveryTimer, [activeUrl, clearRecoveryTimer])
-
   // Reset playback state when playlist becomes empty.
   useEffect(() => {
     if (!activeUrl) {
@@ -223,29 +201,9 @@ export function useMusicPlayer(playlist?: MusicItem[]) {
     handleEnded,
     handleError: () => activeUrl && fail(activeUrl),
     handlePlay: () => {
-      clearRecoveryTimer()
-      pauseRecoveryCountRef.current = 0
       setIsPlaying(true)
       setBlockedByAutoplay(false)
     },
-    handlePause: () => {
-      setIsPlaying(false)
-      const el = audioRef.current
-      if (
-        !el ||
-        el.ended ||
-        manuallyPausedRef.current ||
-        !activeUrl ||
-        pauseRecoveryCountRef.current >= MAX_PAUSE_RECOVERIES
-      ) {
-        return
-      }
-      // Smart TVs may pause <audio> when <video> starts or switches tracks; resume automatically.
-      clearRecoveryTimer()
-      pauseRecoveryCountRef.current += 1
-      pauseRecoveryTimerRef.current = setTimeout(() => {
-        if (!manuallyPausedRef.current) tryPlay()
-      }, PAUSE_RECOVERY_DELAY_MS)
-    },
+    handlePause: () => setIsPlaying(false),
   }
 }

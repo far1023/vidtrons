@@ -54,7 +54,6 @@ export function RunningText({
     >
       {/* Label fixed on the left */}
       <div className="relative z-10 flex shrink-0 items-center gap-2.5 bg-emerald-500 px-5 text-[clamp(0.9rem,1.1vw,1.35rem)] font-black tracking-widest uppercase shadow-[8px_0_16px_-4px_rgba(0,0,0,0.35)] sm:px-7">
-        <span className="size-2.5 animate-pulse rounded-full bg-white sm:size-3" />
         Info
       </div>
 
@@ -82,7 +81,6 @@ export function RunningText({
               className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-emerald-200 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
             >
               <Disc3 className="size-[1.1em] shrink-0 text-emerald-300" />
-              <span className="font-medium">Putar</span>
             </button>
           ) : (
             <Popover>
@@ -96,9 +94,6 @@ export function RunningText({
                     music.isPlaying ? { animationDuration: "4s" } : undefined
                   }
                 />
-                <span className="font-medium">
-                  {music.isPlaying ? "Memainkan" : "Dijeda"}
-                </span>
               </PopoverTrigger>
               <PopoverContent
                 side="top"
